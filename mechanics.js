@@ -1,6 +1,5 @@
 import { Config } from "./config.js";
 import { GameState, handleLifeLoss } from "./game_state.js";
-import { symbolDefinitions } from "./symbols.js";
 import { Ball } from "./ball.js";
 import { spawnParticles } from "./particles.js";
 import { canvasWidth, canvasHeight } from "./ui.js";

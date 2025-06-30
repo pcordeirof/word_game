@@ -42,6 +42,7 @@ export const GameState = {
   cleanupAfterLotus: false,
   gainedPointsForLotus: false,
   awaitLotusStartTime: 0,
+  discoveredSymbols: new Set(),
 };
 
 export function triggerGameOver() {
@@ -110,4 +111,5 @@ export function resetGameState() {
   GameState.cleanupAfterLotus = false;
   GameState.gainedPointsForLotus = false;
   GameState.awaitLotusStartTime = 0;
+  GameState.discoveredSymbols.clear();
 }

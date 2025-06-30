@@ -1,29 +1,43 @@
 import { Config } from "./config.js";
-import {
-  mandalaDefinitions,
-  symbolDefinitions,
-  L1_SYMBOLS,
-} from "./symbols.js";
+import { mandalaDefinitions, L1_SYMBOLS } from "./symbols.js";
+
+// First, add this new helper function at the top of the file
+// This is the function from your prototype that draws a polygon at (0,0)
+function _definePolygonPath(ctx, size, sides) {
+  ctx.beginPath();
+  const angleStep = (2 * Math.PI) / sides;
+  for (let i = 0; i <= sides; i++) {
+    const angle = i * angleStep - Math.PI / 2;
+    const px = size * Math.cos(angle);
+    const py = size * Math.sin(angle);
+    if (i === 0) {
+      ctx.moveTo(px, py);
+    } else {
+      ctx.lineTo(px, py);
+    }
+  }
+  ctx.closePath();
+}
 
 export function getColorFromPalette(palette, progress) {
-    const totalColors = palette.length;
-    const scaledProgress = progress * (totalColors - 1);
-    const index1 = Math.floor(scaledProgress);
-    const index2 = Math.min(index1 + 1, totalColors - 1);
-    const blend = scaledProgress - index1;
+  const totalColors = palette.length;
+  const scaledProgress = progress * (totalColors - 1);
+  const index1 = Math.floor(scaledProgress);
+  const index2 = Math.min(index1 + 1, totalColors - 1);
+  const blend = scaledProgress - index1;
 
-    // Helper to parse 'rgba(r,g,b,a)' strings into an array of numbers
-    const parseColor = (colorStr) => colorStr.match(/\d+/g).map(Number);
+  // Helper to parse 'rgba(r,g,b,a)' strings into an array of numbers
+  const parseColor = (colorStr) => colorStr.match(/\d+/g).map(Number);
 
-    const c1 = parseColor(palette[index1]);
-    const c2 = parseColor(palette[index2]);
+  const c1 = parseColor(palette[index1]);
+  const c2 = parseColor(palette[index2]);
 
-    // Interpolate each channel (R, G, B)
-    const r = c1[0] + (c2[0] - c1[0]) * blend;
-    const g = c1[1] + (c2[1] - c1[1]) * blend;
-    const b = c1[2] + (c2[2] - c1[2]) * blend;
+  // Interpolate each channel (R, G, B)
+  const r = c1[0] + (c2[0] - c1[0]) * blend;
+  const g = c1[1] + (c2[1] - c1[1]) * blend;
+  const b = c1[2] + (c2[2] - c1[2]) * blend;
 
-    return `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, 0.8)`;
+  return `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, 0.8)`;
 }
 
 export function adjustColor(color, percent) {
@@ -164,7 +178,10 @@ function _drawMandalaPlate(ctx, state, fillColor, innerColor) {
 
   // Apply fill (metallic or solid) if enabled
   if (state.enableBallFill) {
-    const isMetallic = (state.isMetallic === undefined) ? state.mandalaConfig.isMetallic : state.isMetallic;
+    const isMetallic =
+      state.isMetallic === undefined
+        ? state.mandalaConfig.isMetallic
+        : state.isMetallic;
     if (isMetallic) {
       const ballGradient = createMetallicGradient(
         ctx,
@@ -194,9 +211,8 @@ export function drawMandalaBall(ctx, cfg, state) {
     state.fillColor || _getFillColor(state.level, state.symbolId);
 
   let innerColor =
-    state.innerColor || (cfg.strokeColors
-      ? fillColor
-      : mandalaBaseConfig.innerColor);
+    state.innerColor ||
+    (cfg.strokeColors ? fillColor : mandalaBaseConfig.innerColor);
 
   if (state.drawPlate) {
     _drawMandalaPlate(ctx, state, fillColor, innerColor);
@@ -206,22 +222,54 @@ export function drawMandalaBall(ctx, cfg, state) {
     return;
   }
 
+  let maxExtent = 0;
   const mandalaDrawConfig = {
     centerX: state.x,
     centerY: state.y,
-    innerRadius: mandalaBaseConfig.innerRadius * state.radius,
     numPoints: mandalaBaseConfig.numPoints,
-    spikeDistance: _calculateSpikeDistance(state, mandalaBaseConfig),
     leafType: mandalaBaseConfig.leafType,
-    curveAmount: mandalaBaseConfig.curveAmount * state.radius,
     fillStyle: mandalaBaseConfig.fillStyle,
+    lineWidth: mandalaBaseConfig.lineWidth || 1.5,
+    designType: mandalaBaseConfig.designType,
     highlightColor: innerColor,
     shadowColor: innerColor,
-    lineWidth: mandalaBaseConfig.lineWidth || 1.5,
   };
 
-  const isMetallic = (state.isMetallic === undefined) ? state.mandalaConfig.isMetallic : state.isMetallic;
-  if (!isMetallic) {
+  if (mandalaBaseConfig.designType === "poly") {
+    const scaledPetalSize =
+      mandalaBaseConfig.petalSize *
+      Math.max(mandalaBaseConfig.scaleX, mandalaBaseConfig.scaleY);
+    maxExtent = mandalaBaseConfig.petalDistance + scaledPetalSize;
+    const targetRadius = state.radius * mandalaBaseConfig.innerRadius;
+    const fittingScaleFactor =
+      maxExtent > targetRadius ? targetRadius / maxExtent : 1.0;
+
+    mandalaDrawConfig.petalDistance =
+      mandalaBaseConfig.petalDistance * fittingScaleFactor;
+    mandalaDrawConfig.petalSize =
+      mandalaBaseConfig.petalSize * fittingScaleFactor;
+
+    mandalaDrawConfig.petalSegments = mandalaBaseConfig.petalSegments;
+    mandalaDrawConfig.scaleX = mandalaBaseConfig.scaleX;
+    mandalaDrawConfig.scaleY = mandalaBaseConfig.scaleY;
+    mandalaDrawConfig.petalRotation = mandalaBaseConfig.petalRotation;
+  } else {
+    maxExtent = _calculateSpikeDistance(state, mandalaBaseConfig);
+    mandalaDrawConfig.innerRadius =
+      mandalaBaseConfig.innerRadius * state.radius;
+    mandalaDrawConfig.spikeDistance = maxExtent;
+    mandalaDrawConfig.curveAmount =
+      mandalaBaseConfig.curveAmount * state.radius;
+  }
+
+  mandalaDrawConfig.maxExtent = state.radius;
+
+  mandalaDrawConfig.isMetallic =
+    state.isMetallic === undefined
+      ? state.mandalaConfig.isMetallic
+      : state.isMetallic;
+
+  if (!mandalaDrawConfig.isMetallic) {
     ctx.save();
     ctx.strokeStyle = mandalaDrawConfig.shadowColor;
     ctx.lineWidth = mandalaDrawConfig.lineWidth;
@@ -263,7 +311,7 @@ function _highlightPass(ctx, mandalaConfigs) {
     ctx,
     mandalaConfigs.centerX,
     mandalaConfigs.centerY,
-    mandalaConfigs.spikeDistance + 10,
+    mandalaConfigs.maxExtent + 10, // Use maxExtent here
     mandalaConfigs.highlightColor,
     lighterHighlight
   );
@@ -278,100 +326,110 @@ function _highlightPass(ctx, mandalaConfigs) {
 function _drawMandalaPaths(ctx, c) {
   for (let i = 0; i < c.numPoints; i++) {
     const angle = (i / c.numPoints) * 2 * Math.PI;
-    const startX = c.centerX + c.innerRadius * Math.cos(angle);
-    const startY = c.centerY + c.innerRadius * Math.sin(angle);
-    const endX = c.centerX + c.spikeDistance * Math.cos(angle);
-    const endY = c.centerY + c.spikeDistance * Math.sin(angle);
-    const midX = (startX + endX) / 2;
-    const midY = (startY + endY) / 2;
-    const anglePerp = angle + Math.PI / 2;
-    const cpX = midX + c.curveAmount * Math.cos(anglePerp);
-    const cpY = midY + c.curveAmount * Math.sin(anglePerp);
-    const cpX_inv = midX - c.curveAmount * Math.cos(anglePerp);
-    const cpY_inv = midY - c.curveAmount * Math.sin(anglePerp);
 
-    if (c.fillStyle === "lines" || c.fillStyle === "lines_with_spokes") {
-      // Draw spoke.
-      if (c.fillStyle === "lines_with_spokes") {
-        ctx.beginPath();
-        ctx.moveTo(c.centerX, c.centerY); // From the absolute center
-        ctx.lineTo(endX, endY); // To the base of the leaf
-        ctx.stroke();
+    if (c.designType === "poly") {
+      ctx.save();
+
+      // 1. Use petalDistance to position the petal's center
+      const petalX = c.centerX + c.petalDistance * Math.cos(angle);
+      const petalY = c.centerY + c.petalDistance * Math.sin(angle);
+
+      ctx.translate(petalX, petalY);
+      ctx.rotate(angle + Math.PI / 2);
+      if (c.petalRotation) ctx.rotate(c.petalRotation);
+      if (c.scaleX && c.scaleY) ctx.scale(c.scaleX, c.scaleY);
+
+      if (c.isMetallic) {
+        let lighterHighlight = adjustColor(c.highlightColor, 75);
+        const highlightStyle = createMetallicGradient(
+          ctx,
+          c.centerX - petalX,
+          c.centerY - petalY,
+          c.maxExtent + 10, // Use maxExtent here
+          c.highlightColor,
+          lighterHighlight
+        );
+
+        ctx.lineWidth = c.lineWidth;
+        ctx.strokeStyle = highlightStyle;
+        ctx.fillStyle = highlightStyle;
       }
 
-      ctx.beginPath();
-      if (c.leafType === "right" || c.leafType === "both") {
-        ctx.moveTo(startX, startY);
-        ctx.quadraticCurveTo(cpX, cpY, endX, endY);
+      // // 2. Use petalSize for the size of the polygon
+      _definePolygonPath(ctx, c.petalSize, c.petalSegments);
+
+      if (c.fillStyle === "lines" || c.fillStyle === "lines_with_spokes") {
         ctx.stroke();
-      }
-      ctx.beginPath();
-      if (c.leafType === "left" || c.leafType === "both") {
-        ctx.moveTo(startX, startY);
-        ctx.quadraticCurveTo(cpX_inv, cpY_inv, endX, endY);
-        ctx.stroke();
-      }
-    } else {
-      if (c.leafType === "both") {
-        ctx.beginPath();
-        ctx.moveTo(startX, startY);
-        ctx.quadraticCurveTo(cpX, cpY, endX, endY);
-        ctx.quadraticCurveTo(cpX_inv, cpY_inv, startX, startY);
-        ctx.fill();
       } else {
-        if (c.leafType === "right") {
+        ctx.fill();
+      }
+
+      ctx.restore();
+    } else {
+      const startX = c.centerX + c.innerRadius * Math.cos(angle);
+      const startY = c.centerY + c.innerRadius * Math.sin(angle);
+      const endX = c.centerX + c.spikeDistance * Math.cos(angle);
+      const endY = c.centerY + c.spikeDistance * Math.sin(angle);
+      const midX = (startX + endX) / 2;
+      const midY = (startY + endY) / 2;
+      const anglePerp = angle + Math.PI / 2;
+      const cpX = midX + c.curveAmount * Math.cos(anglePerp);
+      const cpY = midY + c.curveAmount * Math.sin(anglePerp);
+      const cpX_inv = midX - c.curveAmount * Math.cos(anglePerp);
+      const cpY_inv = midY - c.curveAmount * Math.sin(anglePerp);
+
+      if (c.fillStyle === "lines" || c.fillStyle === "lines_with_spokes") {
+        // Draw spoke.
+        if (c.fillStyle === "lines_with_spokes") {
+          ctx.beginPath();
+          ctx.moveTo(c.centerX, c.centerY); // From the absolute center
+          ctx.lineTo(endX, endY); // To the base of the leaf
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        if (c.leafType === "right" || c.leafType === "both") {
+          ctx.moveTo(startX, startY);
+          ctx.quadraticCurveTo(cpX, cpY, endX, endY);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        if (c.leafType === "left" || c.leafType === "both") {
+          ctx.moveTo(startX, startY);
+          ctx.quadraticCurveTo(cpX_inv, cpY_inv, endX, endY);
+          ctx.stroke();
+        }
+      } else {
+        if (c.leafType === "both") {
           ctx.beginPath();
           ctx.moveTo(startX, startY);
           ctx.quadraticCurveTo(cpX, cpY, endX, endY);
-          ctx.closePath();
+          ctx.quadraticCurveTo(cpX_inv, cpY_inv, startX, startY);
           ctx.fill();
-        }
-        if (c.leafType === "left") {
-          ctx.beginPath();
-          ctx.moveTo(startX, startY);
-          ctx.quadraticCurveTo(cpX_inv, cpY_inv, endX, endY);
-          ctx.closePath();
-          ctx.fill();
+        } else {
+          if (c.leafType === "right") {
+            ctx.beginPath();
+            ctx.moveTo(startX, startY);
+            ctx.quadraticCurveTo(cpX, cpY, endX, endY);
+            ctx.closePath();
+            ctx.fill();
+          }
+          if (c.leafType === "left") {
+            ctx.beginPath();
+            ctx.moveTo(startX, startY);
+            ctx.quadraticCurveTo(cpX_inv, cpY_inv, endX, endY);
+            ctx.closePath();
+            ctx.fill();
+          }
         }
       }
     }
   }
 }
 
-/**
- * Creates a tileable Seigaiha wave pattern on an off-screen canvas.
- * @param {CanvasRenderingContext2D} ctx - The main canvas context to create the pattern for.
- * @param {string} color - The color of the pattern lines.
- * @returns {CanvasPattern} A reusable pattern object.
- */
-
-// export function createBackgroundPattern(ctx, color) {
-//   const patternCanvas = document.createElement('canvas');
-//   const patternCtx = patternCanvas.getContext('2d');
-// 
-//   const size = 30; // The size of the largest square tile
-//   patternCanvas.width = size;
-//   patternCanvas.height = size;
-// 
-//   patternCtx.strokeStyle = color;
-//   patternCtx.lineWidth = 1;
-// 
-//   // Draw a series of squares, each one smaller than the last.
-//   // We use a loop that reduces the size of the square in each iteration.
-//   for (let i = 0; i < 10; i++) {
-//     const squareSize = size - (i * 5); // Each square is 5px smaller
-//     const offset = (size - squareSize) / 2;
-// 
-//     patternCtx.strokeRect(offset, offset, squareSize, squareSize);
-//   }
-// 
-//   return ctx.createPattern(patternCanvas, 'repeat');
-// }
-
-// VERY GOOD
 export function createBackgroundPattern(ctx, color) {
-  const patternCanvas = document.createElement('canvas');
-  const patternCtx = patternCanvas.getContext('2d');
+  const patternCanvas = document.createElement("canvas");
+  const patternCtx = patternCanvas.getContext("2d");
 
   const size = 20; // The size of the tile. A larger size helps prevent clipping after rotation.
   patternCanvas.width = size;
@@ -391,234 +449,11 @@ export function createBackgroundPattern(ctx, color) {
 
   // Draw a series of concentric squares, which will now appear rotated.
   for (let i = 0; i < 2; i++) {
-    const squareSize = size - (i * 6); // Adjust spacing as needed
+    const squareSize = size - i * 6; // Adjust spacing as needed
     const offset = (size - squareSize) / 2;
 
     patternCtx.strokeRect(offset, offset, squareSize, squareSize);
   }
 
-  return ctx.createPattern(patternCanvas, 'repeat');
+  return ctx.createPattern(patternCanvas, "repeat");
 }
-//
-// export function createBackgroundPattern(ctx, color) {
-//     const patternCanvas = document.createElement('canvas');
-//     const patternCtx = patternCanvas.getContext('2d');
-// 
-//     const size = 20;
-//     patternCanvas.width = size;
-//     patternCanvas.height = size;
-// 
-//     patternCtx.strokeStyle = color;
-//     patternCtx.lineWidth = 2;
-//     patternCtx.lineCap = 'round'; // Makes the ends of the lines soft and round
-// 
-//     // Draw two short, diagonal lines in a staggered pattern.
-//     patternCtx.beginPath();
-//     patternCtx.moveTo(size * 0.25, size * 0.1);
-//     patternCtx.lineTo(size * 0.25, size * 0.4);
-//     patternCtx.stroke();
-// 
-//     patternCtx.beginPath();
-//     patternCtx.moveTo(size * 0.75, size * 0.6);
-//     patternCtx.lineTo(size * 0.75, size * 0.9);
-//     patternCtx.stroke();
-// 
-//     return ctx.createPattern(patternCanvas, 'repeat');
-// }
-//
-
-// export function createBackgroundPattern(ctx, color) {
-//   const patternCanvas = document.createElement('canvas');
-//   const patternCtx = patternCanvas.getContext('2d');
-// 
-//   const size = 40; // The size of one tile
-//   patternCanvas.width = size;
-//   patternCanvas.height = size;
-// 
-//   patternCtx.strokeStyle = color;
-//   patternCtx.lineWidth = 1.5;
-// 
-//   // Draw two intersecting arcs. When tiled, they form a web of rings.
-//   patternCtx.beginPath();
-//   patternCtx.arc(0, size / 2, size / 2, -Math.PI / 3, Math.PI / 3);
-//   patternCtx.stroke();
-// 
-//   patternCtx.beginPath();
-//   patternCtx.arc(size, size / 2, size / 2, Math.PI * (2/3), Math.PI * (4/3));
-//   patternCtx.stroke();
-// 
-//   return ctx.createPattern(patternCanvas, 'repeat');
-// }
-//
-//
-// export function createBackgroundPattern(ctx, color) {
-//   const patternCanvas = document.createElement('canvas');
-//   const patternCtx = patternCanvas.getContext('2d');
-// 
-//   const size = 20; // The size of one tile
-//   patternCanvas.width = size;
-//   patternCanvas.height = size;
-// 
-//   patternCtx.fillStyle = color;
-// 
-//   // Draw two small circles, one in the top-left and one in the bottom-right.
-//   // When tiled, this creates a staggered (quincunx) dot pattern.
-//   patternCtx.beginPath();
-//   patternCtx.arc(size / 4, size / 4, size / 8, 0, 2 * Math.PI);
-//   patternCtx.fill();
-// 
-//   patternCtx.beginPath();
-//   patternCtx.arc(size * 0.75, size * 0.75, size / 8, 0, 2 * Math.PI);
-//   patternCtx.fill();
-// 
-//   return ctx.createPattern(patternCanvas, 'repeat');
-// }
-//
-// export function createBackgroundPattern(ctx, color) {
-//   const patternCanvas = document.createElement('canvas');
-//   const patternCtx = patternCanvas.getContext('2d');
-// 
-//   const size = 10; // The size of one tile
-//   patternCanvas.width = size;
-//   patternCanvas.height = size;
-// 
-//   patternCtx.strokeStyle = color;
-//   patternCtx.lineWidth = 1.5;
-// 
-//   // Draw a single diagonal line across the tile.
-//   // The 'repeat' will connect them seamlessly.
-//   patternCtx.beginPath();
-//   patternCtx.moveTo(0, size);
-//   patternCtx.lineTo(size, 0);
-//   patternCtx.stroke();
-// 
-//   return ctx.createPattern(patternCanvas, 'repeat');
-// }
-// 
-// 
-// export function createBackgroundPattern(ctx, color) {
-//   const patternCanvas = document.createElement('canvas');
-//   const patternCtx = patternCanvas.getContext('2d');
-// 
-//   const size = 20; // The size of one tile
-//   patternCanvas.width = size;
-//   patternCanvas.height = size;
-// 
-//   patternCtx.fillStyle = color;
-//   // Draw a single circle in the corner. When this tile repeats,
-//   // it will form a perfect grid.
-//   patternCtx.beginPath();
-//   patternCtx.arc(size / 2, size / 2, 1.5, 0, 2 * Math.PI); // A small dot
-//   patternCtx.fill();
-// 
-//   return ctx.createPattern(patternCanvas, 'repeat');
-// }
-// export function createBackgroundPattern(ctx, color) {
-//     const patternCanvas = document.createElement('canvas');
-//     const patternCtx = patternCanvas.getContext('2d');
-// 
-//     const size = 20; // The base size for the hexagon tile
-//     const hexHeight = size;
-//     const hexWidth = (Math.sqrt(3) / 2) * hexHeight;
-// 
-//     patternCanvas.width = hexWidth;
-//     patternCanvas.height = hexHeight;
-// 
-//     patternCtx.strokeStyle = color;
-//     patternCtx.lineWidth = 1;
-// 
-//     // Draw one half of a hexagon. When tiled, it will connect
-//     // with its neighbors to form the full honeycomb pattern.
-//     patternCtx.beginPath();
-//     patternCtx.moveTo(0, hexHeight * 0.25);
-//     patternCtx.lineTo(hexWidth / 2, 0);
-//     patternCtx.lineTo(hexWidth, hexHeight * 0.25);
-//     patternCtx.moveTo(0, hexHeight * 0.75);
-//     patternCtx.lineTo(hexWidth / 2, hexHeight);
-//     patternCtx.lineTo(hexWidth, hexHeight * 0.75);
-//     patternCtx.stroke();
-// 
-//     return ctx.createPattern(patternCanvas, 'repeat');
-// }
-//
-// export function createBackgroundPattern(ctx, color) {
-//   const patternCanvas = document.createElement('canvas');
-//   const patternCtx = patternCanvas.getContext('2d');
-// 
-//   const size = 15; // The size of one tile
-//   patternCanvas.width = size;
-//   patternCanvas.height = size;
-// 
-//   patternCtx.strokeStyle = color;
-//   patternCtx.lineWidth = 1;
-// 
-//   // Draw two crossing "V" shapes. When tiled, they create
-//   // an intricate woven pattern.
-//   patternCtx.beginPath();
-//   patternCtx.moveTo(0, size * 0.5);
-//   patternCtx.lineTo(size * 0.5, 0);
-//   patternCtx.lineTo(size, size * 0.5);
-//   patternCtx.stroke();
-// 
-//   patternCtx.beginPath();
-//   patternCtx.moveTo(0, size * 0.5);
-//   patternCtx.lineTo(size * 0.5, size);
-//   patternCtx.lineTo(size, size * 0.5);
-//   patternCtx.stroke();
-// 
-//   return ctx.createPattern(patternCanvas, 'repeat');
-// }
-// 
-// export function createBackgroundPattern(ctx, color) {
-//     const patternCanvas = document.createElement('canvas');
-//     const patternCtx = patternCanvas.getContext('2d');
-// 
-//     const size = 20;
-//     const height = size * Math.sqrt(3);
-// 
-//     patternCanvas.width = size;
-//     patternCanvas.height = height;
-// 
-//     patternCtx.strokeStyle = color;
-//     patternCtx.lineWidth = 1;
-// 
-//     // Draw the lines that form the star shape
-//     patternCtx.beginPath();
-//     // Center horizontal
-//     patternCtx.moveTo(0, height / 2);
-//     patternCtx.lineTo(size, height / 2);
-//     // Top-left to bottom-right
-//     patternCtx.moveTo(0, 0);
-//     patternCtx.lineTo(size / 2, height / 2);
-//     patternCtx.lineTo(0, height);
-//     // Top-right to bottom-left
-//     patternCtx.moveTo(size, 0);
-//     patternCtx.lineTo(size / 2, height / 2);
-//     patternCtx.lineTo(size, height);
-//     patternCtx.stroke();
-// 
-//     return ctx.createPattern(patternCanvas, 'repeat');
-// }
-// export function createBackgroundPattern(ctx, color) {
-//   const patternCanvas = document.createElement('canvas');
-//   const patternCtx = patternCanvas.getContext('2d');
-// 
-//   const size = 5; // The size of each square tile
-//   patternCanvas.width = size;
-//   patternCanvas.height = size;
-// 
-//   patternCtx.strokeStyle = color;
-//   patternCtx.lineWidth = 1;
-// 
-//   // Draw one horizontal and one vertical line.
-//   // When this tile repeats, the lines will connect to form a grid.
-//   patternCtx.beginPath();
-//   patternCtx.moveTo(0, size);
-//   patternCtx.lineTo(size, size); // Horizontal line at the bottom
-//   patternCtx.moveTo(size, 0);
-//   patternCtx.lineTo(size, size); // Vertical line on the right
-//   patternCtx.stroke();
-// 
-//   return ctx.createPattern(patternCanvas, 'repeat');
-// }
-// 

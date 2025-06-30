@@ -1,5 +1,10 @@
 import { Config } from "./config.js";
-import { symbolDefinitions, L1_SYMBOLS, L1_NORMAL_SYMBOLS } from "./symbols.js";
+import {
+  symbolDefinitions,
+  L1_NORMAL_SYMBOLS,
+  L2_NORMAL_SYMBOLS,
+  L3_NORMAL_SYMBOLS,
+} from "./symbols.js";
 import { spawnParticles, updateAndDrawParticles } from "./particles.js";
 import { Ball } from "./ball.js";
 import { canvasWidth, canvasHeight, canvas, ctx } from "./ui.js";
@@ -39,12 +44,40 @@ function createBall() {
   } else if (roll < Config.lifeSymbolSpawnRate + Config.voidSymbolSpawnRate) {
     randomSymbolId = "S1_VOID";
   } else {
-    randomSymbolId = L1_NORMAL_SYMBOLS[GameState.nextSymbolIndex];
+    // randomSymbolId = L1_NORMAL_SYMBOLS[GameState.nextSymbolIndex];
 
-    GameState.nextSymbolIndex++;
+    // GameState.nextSymbolIndex++;
 
-    if (GameState.nextSymbolIndex >= L1_NORMAL_SYMBOLS.length) {
-      GameState.nextSymbolIndex = 0;
+    // if (GameState.nextSymbolIndex >= Config.numberOfSymbolTypes) {
+    //   GameState.nextSymbolIndex = 0;
+    // }
+
+    // --- NEW: Weighted Level Spawning Logic ---
+    if (Config.enableMultiLevelSpawning) {
+      const levelRoll = Math.random();
+
+      if (levelRoll < Config.spawnChanceL1) {
+        randomSymbolId = L1_NORMAL_SYMBOLS[GameState.nextSymbolIndex];
+        GameState.nextSymbolIndex =
+          (GameState.nextSymbolIndex + 1) % L1_NORMAL_SYMBOLS.length;
+      } else if (levelRoll < Config.spawnChanceL1 + Config.spawnChanceL2) {
+        // Spawn a Level 2 symbol
+        randomSymbolId =
+          L2_NORMAL_SYMBOLS[
+            Math.floor(Math.random() * L2_NORMAL_SYMBOLS.length)
+          ];
+      } else {
+        // Spawn a Level 3 symbol
+        randomSymbolId =
+          L3_NORMAL_SYMBOLS[
+            Math.floor(Math.random() * L3_NORMAL_SYMBOLS.length)
+          ];
+      }
+    } else {
+      // Fallback to the deterministic Level 1 spawning if multi-level is off
+      randomSymbolId = L1_NORMAL_SYMBOLS[GameState.nextSymbolIndex];
+      GameState.nextSymbolIndex =
+        (GameState.nextSymbolIndex + 1) % L1_NORMAL_SYMBOLS.length;
     }
   }
 

@@ -6,8 +6,8 @@ import {
   createMetallicGradient,
 } from "./drawing.js";
 import {
-  mandalaDefinitions,
   symbolDefinitions,
+  mandalaDefinitions,
   L1_SYMBOLS,
 } from "./symbols.js";
 import { Config } from "./config.js";
@@ -358,6 +358,10 @@ export class Ball {
       const normalDx = closestPoint.x - this.x;
       const normalDy = closestPoint.y - this.y;
 
+      const lengthRampUp =
+        (curvePoints.length || !Config.enableCouplingFourceRampDown) > 10
+          ? 1
+          : 0;
       let couplingForce = cfg.windCouplingStrength;
 
       // If the ball is within the arrival distance, ramp down the force.
@@ -546,13 +550,17 @@ export class Ball {
         this.x = this.targetPosition.x;
         this.y = this.targetPosition.y;
 
-	const allSlotsFull = GameState.l10Slots.every(slot => slot !== null);
+        const allSlotsFull = GameState.l10Slots.every((slot) => slot !== null);
 
         // If they are full and we aren't already waiting or animating...
-        if (allSlotsFull && !GameState.isAwaitingLotusAnimation && !GameState.isLotusAnimationPlaying) {
-            // ...start the waiting period instead of the main animation.
-            GameState.isAwaitingLotusAnimation = true;
-            GameState.awaitLotusStartTime = Date.now();
+        if (
+          allSlotsFull &&
+          !GameState.isAwaitingLotusAnimation &&
+          !GameState.isLotusAnimationPlaying
+        ) {
+          // ...start the waiting period instead of the main animation.
+          GameState.isAwaitingLotusAnimation = true;
+          GameState.awaitLotusStartTime = Date.now();
         }
       }
 

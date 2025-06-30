@@ -8,8 +8,8 @@ import {
   spawnParticlesAlongCurve,
 } from "./particles.js";
 import {
-  mandalaDefinitions,
   symbolDefinitions,
+  mandalaDefinitions,
   L1_SYMBOLS,
 } from "./symbols.js";
 
@@ -33,7 +33,7 @@ export function getPoolSurfaceY(x) {
  * Draws the multi-layered, animated corruption pool.
  */
 export function drawCorruptionPool() {
-  if (GameState.corruptionLevel <= 0 && !GameState.isPoolRising) return;
+  // if (GameState.corruptionLevel <= 0 && !GameState.isPoolRising) return;
 
   let baseHeight =
     (GameState.corruptionLevel / Config.maxCorruptionLevel) *
@@ -111,7 +111,8 @@ export function drawL10Slots() {
   if (!Config.showL10SlotsInBg) return;
 
   // Get the IDs for the three primary L10 symbols
-  const l10Ids = ["S10_SOLID_BOTH", "S10_SOLID_LEFT", "S10_LINES_BOTH"];
+  let l10Ids = ["S10_A", "S10_B", "S10_C", "S10_D"];
+  l10Ids = l10Ids.slice(0, Config.numberOfSymbolTypes);
 
   l10Ids.forEach((symbolId, index) => {
     // Only draw the slot if it's currently empty
@@ -142,6 +143,7 @@ export function drawL10Slots() {
       isMetallic: false,
       drawPlate: true,
       drawEngraving: true,
+      isMetallic: false,
     });
   });
 }
@@ -159,4 +161,38 @@ export function drawPoolMaxHeightLine(cfg) {
 
   ctx.stroke();
   ctx.restore();
+}
+
+/**
+ * Periodically spawns bursts of 'flare' particles from the corruption pool's surface.
+ */
+export function updatePoolFlares(cfg, deltaTime) {
+  if (
+    !cfg.enablePoolFlares ||
+    GameState.corruptionLevel <= 0 ||
+    GameState.isPoolRising
+  )
+    return;
+
+  // Use an accumulator to handle spawning over time
+  const spawnChance = (cfg.flareSpawnRate / 1000) * deltaTime;
+  if (Math.random() < spawnChance) {
+    // Pick a random spot on the pool surface to erupt from
+    const x = Math.random() * canvasWidth;
+    const y = getPoolSurfaceY(x) + 20; // Use the existing function to find the wave's surface
+
+    // Spawn a burst of 'flare' type particles
+    spawnParticles(
+      cfg.flareParticleCount,
+      x,
+      y,
+      cfg.flareGlowColor, // This will be parsed into an object
+      cfg.flareUpwardSpeed,
+      1,
+      2, // min/max size
+      cfg.flareLifetime,
+      false, // Don't burst outwards
+      "flare"
+    );
+  }
 }

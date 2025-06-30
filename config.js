@@ -6,13 +6,13 @@ export const baseConfig = {
   enableCollision: true,
   enableImmunity: true,
   immunityKnockback: 2.5, // The force of the knockback on the L1 ball
-  friction: 0.97,
+  friction: 0.985,
   windBaseLifetime: 0, // How long the curve lasts in ms
   windLifetimePerPixel: 4,
   windInfluenceRadius: 28, // How close a ball must be to the curve to be affected
-  windMaxSpeed: 2.5, // The target speed for balls caught in the wind
-  windBaseStrength: 0.1, // The minimum strength of any wind curve
-  windStrengthPer100px: 0.03,
+  windMaxSpeed: 3.5, // The target speed for balls caught in the wind
+  windBaseStrength: 0.0, // The minimum strength of any wind curve
+  windStrengthPer100px: 0.05,
   windOscillationAmplitude: 0.006, // How strong the gusts are
   windOscillationFrequency1: 0.2, // Speed of the main gusting effect
   windOscillationFrequency2: 0.0, // Speed of a smaller, secondary ripple for more randomness
@@ -73,7 +73,7 @@ export const baseConfig = {
   windGravityImmunityDuration: 1500, // How long immunity lasts in ms
   glitterParticleRate: 0.4, // Chance to spawn a glitter particle per frame (0 to 1)
   glitterParticleLifetime: 400, // How long each glitter particle lasts
-  levitationLevelMultiplier: 1000, // How long each glitter particle lasts
+  levitationLevelMultiplier: 3000, // How long each glitter particle lasts
   // Stable parameters.
   ballTrailLength: 120, // How many points to store in the trail.
   ballTrailStartWidth: 1, // The width of the trail at its oldest point (in pixels).
@@ -210,7 +210,7 @@ export const baseConfig = {
   allMetalic: false,
 
   corruptionParticleColor: { r: 79, g: 0, b: 0 }, // A dark red
-  corruptionParticleBaseCount: 30, // Multiplier for particle amount
+  corruptionParticleBaseCount: 15, // Multiplier for particle amount
   corruptionParticleSpeed: 1.5,
   corruptionWobbleAmplitude: 0.02,
   corruptionColorVariance: 40,
@@ -272,6 +272,7 @@ export const baseConfig = {
     { x: 0.25, y: 0.2 }, // 25% from left, 10% from top
     { x: 0.5, y: 0.2 }, // Center, 10% from top
     { x: 0.75, y: 0.2 }, // 75% from left, 10% from top
+    { x: 0.5, y: 0.35 }, // ADD this new one for the bottom point of the diamond
   ],
   l10AttractionSpeed: 0.02, // How quickly L10 balls move to their socket
 
@@ -282,8 +283,8 @@ export const baseConfig = {
   l10SlotColor: "rgba(0, 0, 0, 0.15)", // A dark, subtle gray
   l10SlotLineWidth: 3,
 
-  corruptionPerParticle: 0.5, // How many points of corruption each corruption particle adds
-  purificationPerParticle: 1, // How many points of corruption each glory particle removes
+  corruptionPerParticle: 0.2, // How many points of corruption each corruption particle adds
+  purificationPerParticle: 2, // How many points of corruption each glory particle removes
 
   voidTrailColor: "rgba(150, 40, 40, 0.7)", // A dark, smoky red
   voidTrailStartWidth: 0,
@@ -321,6 +322,29 @@ export const baseConfig = {
   enableLosePoints: false,
   lotusAnimationPreDelay: 2000,
   poolMaxHeightLineColor: "rgba(0, 0, 0, 0.05)",
+
+  numberOfSymbolTypes: 3, // Can be 3 or 4
+  enableBlackSlideOff: true,
+
+  enablePoolFlares: true,
+  flareSpawnRate: 100, // How many flare eruptions per second
+  flareParticleCount: 1, // Particles per eruption
+  flareLifetime: 1000, // How long each particle lasts in ms
+  flareUpwardSpeed: 0.5, // How high the flares erupt
+  flareWobbleFrequency: 25, // How wavy the tendrils are
+  flareWobbleAmplitude: 10, // How wide the wobbles are
+  flareWobbleSpeed: 5, // How wide the wobbles are
+  flareGlowColor: "rgba(255, 80, 80, 1)", // A fiery crimson
+
+  enableCouplingFourceRampDown: true,
+
+  enableWindAttraction: false,
+  windAttractionStrength: 0.8, // How strongly captured balls pull on each other
+
+  enableMultiLevelSpawning: false,
+  spawnChanceL1: 0.7, // 70% chance for a Level 1 symbol
+  spawnChanceL2: 0.25, // 25% chance for a Level 2 symbol
+  spawnChanceL3: 0.05, // 5% chance for a Level 3 symbol
 };
 
 const mobileOverrides = {
@@ -330,6 +354,13 @@ const mobileOverrides = {
   Debris_Particle_Speed: 0.5,
   voidSymbolSpawnRate: 0.15,
   voidParticleCount: 83,
+  windMaxSpeed: 2.5, // The target speed for balls caught in the wind
+  enableCouplingFourceRampDown: false,
+  friction: 0.98,
+  friction: 0.98,
+  windBaseStrength: 0.0, // The minimum strength of any wind curve
+  windStrengthPer100px: 0.05,
+  windLifetimePerPixel: 6,
   // highestLevelParticleCount: 50,
   // highestLevelParticleSpeed: 4,
 };

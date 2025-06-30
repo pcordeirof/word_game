@@ -80,7 +80,7 @@ const configurableParams = [
   ["voidSymbolSpawnRate", 0.05],
   ["voidSizeMultiplierMin", 0.05],
   ["voidSizeMultiplierMax", 0.05],
-  ["voidSpeedMultiplier", 0.01],
+  ["voidSpeedMultiplier", 0.25],
   ["enableDangerHighlight", "toggle"],
   ["dangerHighlightMinLevel", 1],
   ["dangerHighlightBlur", 5],
@@ -120,7 +120,7 @@ const configurableParams = [
   ["windParticleTrailLength", 5],
   ["minPointDistance", 1],
   ["windInfluenceRadius", 5],
-  ["windCouplingStrength", 0.001],
+  ["windCouplingStrength", 0.005],
   ["windForceFalloff", 0.05],
   ["windBaseLifetime", 200],
   ["windLifetimePerPixel", 1],
@@ -141,6 +141,15 @@ const configurableParams = [
   ["enableHorizontalKick", "toggle"],
   ["voidParticleCount", "toggle"],
   ["enableLosePoints", "toggle"],
+  ["numberOfSymbolTypes", 1],
+  ["enableBlackSlideOff", "toggle"],
+  ["enablePoolFlares", "toggle"],
+  ["enableWindAttraction", "toggle"],
+  ["windAttractionStrength", 0.1],
+  ["enableMultiLevelSpawning", "toggle"],
+  ["spawnChanceL1", 0.1],
+  ["spawnChanceL2", 0.1],
+  ["spawnChanceL3", 0.1],
 ];
 
 function drawLeaf(x, y, color) {
@@ -223,7 +232,7 @@ export function drawHighestLevelDisplay() {
     Config.MAX_SYMBOL_LEVEL
   );
 
-  const representativeId = `S${levelToDisplay}_SOLID_BOTH`;
+  const representativeId = `S${levelToDisplay}_A`;
   const mandalaDef = mandalaDefinitions[representativeId];
 
   if (mandalaDef && mandalaDef.mandalaConfig) {
@@ -282,7 +291,7 @@ export function drawHighestLevelDisplay() {
       highestLevelCanvas.height
     );
 
-    const symbolId = `S${levelToDisplay}_LINES_BOTH`;
+    const symbolId = `S${levelToDisplay}_C`;
     drawMandalaBall(highestLevelCtx, Config, {
       x: displayWidth / 2,
       y: displayHeight / 2,
@@ -496,7 +505,8 @@ function generateUiControls() {
         slider.addEventListener("input", handleIntervalChange);
       } else if (
         name === "mandalaInnerRadius" ||
-        name === "mandalaCurveAmount"
+        name === "mandalaCurveAmount" ||
+        name === "numberOfSymbolTypes"
       ) {
         slider.addEventListener("input", handleSliderChangeWithSymbolUpdate);
       } else {

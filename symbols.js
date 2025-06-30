@@ -14,9 +14,48 @@ function generateSymbolSystem(maxLevel) {
   let innerColor = innerColors[0];
 
   const types = [
-    { name: "_SOLID_BOTH", fillStyle: "solid", leafType: "both" },
-    { name: "_SOLID_LEFT", fillStyle: "solid", leafType: "left" },
-    { name: "_LINES_BOTH", fillStyle: "lines", leafType: "both" },
+    {
+      name: "_A",
+      designType: "leaf",
+      fillStyle: "solid",
+      leafType: "both",
+    },
+    {
+      name: "_B",
+      designType: "leaf",
+      fillStyle: "solid",
+      leafType: "left",
+    },
+    {
+      name: "_C",
+      designType: "leaf",
+      fillStyle: "lines",
+      leafType: "both",
+    },
+    {
+      name: "_D",
+      designType: "poly",
+      petalSize: 15,
+      petalSegments: 20,
+      scaleX: 1.0,
+      scaleY: 1.0,
+      petalRotation: 0,
+      petalDistance: 60,
+      fillStyle: "solid",
+      leafType: "both",
+    },
+    // {
+    //   name: "_E",
+    //   designType: "poly",
+    //   petalSize: 50,
+    //   petalSegments: 5,
+    //   scaleX: 1.0,
+    //   scaleY: 1.5,
+    //   petalRotation: 0,
+    //   petalDistance: 60,
+    //   fillStyle: "lines",
+    //   leafType: "both",
+    // },
   ];
 
   const wildcards = [
@@ -31,7 +70,6 @@ function generateSymbolSystem(maxLevel) {
       L1_REGULAR_SYMBOLS.push(...ids);
     }
 
-
     types.forEach((type, index) => {
       const currentId = ids[index];
       symbolDefinitions[currentId] = {
@@ -45,13 +83,22 @@ function generateSymbolSystem(maxLevel) {
       mandalaDefinitions[currentId] = {
         mandalaConfig: {
           numPoints: level + 2,
-          innerRadius: Config.mandalaInnerRadius,
+          innerRadius:
+            type.designType === "poly" ? "0.7" : Config.mandalaInnerRadius,
           spikeDistance: 0.8,
           curveAmount: Config.mandalaCurveAmount,
           leafType: type.leafType,
           fillStyle: type.fillStyle,
           isMetallic: Config.allMetallic || level >= 7,
           innerColor: innerColors[level - 1] || "rgba(255, 255, 255, 1.0)",
+          // New properties.
+          designType: type.designType, // 'poly' or 'leaf'
+          petalSegments: type.petalSegments,
+          scaleX: type.scaleX,
+          scaleY: type.scaleY,
+          petalRotation: (type.petalRotation || 0) * (Math.PI / 180),
+          petalSize: type.petalSize,
+          petalDistance: type.petalDistance,
         },
       };
     });
@@ -77,21 +124,35 @@ function generateSymbolSystem(maxLevel) {
           leafType: "both",
           fillStyle: "lines",
           isWildcard: true,
-          innerColor: "rgba(255, 255, 255, 1.0)"
+          innerColor: "rgba(255, 255, 255, 1.0)",
+          designType: "leaf",
         },
       };
     });
   }
 
-  // --- Second Pass: Assign recipes ---
+  // --- Second Pass: Assign recipes based on the selected mode ---
   for (let level = 1; level < maxLevel; level++) {
     const currentIds = types.map((t) => `S${level}${t.name}`);
-    const [idA, idB, idC] = currentIds;
     const nextLevelIds = types.map((t) => `S${level + 1}${t.name}`);
-    const [nextA, nextB, nextC] = nextLevelIds;
-    symbolDefinitions[nextA].recipe = [idB, idC];
-    symbolDefinitions[nextB].recipe = [idA, idC];
-    symbolDefinitions[nextC].recipe = [idA, idB];
+
+    // --- NEW: Conditional Recipe Logic ---
+    if (Config.numberOfSymbolTypes === 4) {
+      // Apply the 4-symbol "chained" logic
+      const [idA, idB, idC, idD] = currentIds;
+      const [nextA, nextB, nextC, nextD] = nextLevelIds;
+      symbolDefinitions[nextC].recipe = [idA, idB]; // A + B -> C
+      symbolDefinitions[nextD].recipe = [idB, idC]; // B + C -> D
+      symbolDefinitions[nextA].recipe = [idC, idD]; // C + D -> A
+      symbolDefinitions[nextB].recipe = [idD, idA]; // D + A -> B
+    } else {
+      // Default to the 3-symbol "circular" logic
+      const [idA, idB, idC] = currentIds;
+      const [nextA, nextB, nextC] = nextLevelIds;
+      symbolDefinitions[nextA].recipe = [idB, idC]; // B + C -> A
+      symbolDefinitions[nextB].recipe = [idA, idC]; // A + C -> B
+      symbolDefinitions[nextC].recipe = [idA, idB]; // A + B -> C
+    }
   }
 
   // --- Manually add special L1 symbols ---
@@ -114,6 +175,7 @@ function generateSymbolSystem(maxLevel) {
       fillStyle: "solid",
       isMetallic: true,
       innerColor: "rgba(192, 57, 43, 0.9)",
+      designType: "leaf",
     },
   };
 
@@ -135,6 +197,7 @@ function generateSymbolSystem(maxLevel) {
       leafType: "both",
       curveAmount: 0.6,
       fillStyle: "solid",
+      designType: "leaf",
     },
   };
 
@@ -157,6 +220,7 @@ function generateSymbolSystem(maxLevel) {
       curveAmount: 0.35,
       fillStyle: "lines",
       lineWidth: 2.2,
+      designType: "leaf",
     },
   };
 
@@ -192,9 +256,24 @@ export function recreateSymbols() {
     L1_SYMBOLS: generatedL1,
     L1_NORMAL_SYMBOLS: generatedL1Normal,
   } = generateSymbolSystem(Config.MAX_SYMBOL_LEVEL);
-  
+
   symbolDefinitions = generatedSymbols;
   mandalaDefinitions = generatedMandalas;
   L1_SYMBOLS = generatedL1;
   L1_NORMAL_SYMBOLS = generatedL1Normal;
 }
+
+// --- ADD a function to get symbols of a specific level ---
+function getNormalSymbolsOfLevel(level) {
+  return Object.keys(symbolDefinitions).filter(
+    (id) =>
+      symbolDefinitions[id].level === level &&
+      !symbolDefinitions[id].isWildcard &&
+      !id.includes("VOID") &&
+      !id.includes("LIFE")
+  );
+}
+
+// --- EXPORT lists for each level you want to spawn ---
+export const L2_NORMAL_SYMBOLS = getNormalSymbolsOfLevel(2);
+export const L3_NORMAL_SYMBOLS = getNormalSymbolsOfLevel(3);

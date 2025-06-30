@@ -1,5 +1,5 @@
 import { Config } from "./config.js";
-import { symbolDefinitions, L1_SYMBOLS } from "./symbols.js";
+import { L1_SYMBOLS } from "./symbols.js";
 import { drawMandala, createBackgroundPattern } from "./drawing.js";
 import {
   spawnParticles,
@@ -8,7 +8,11 @@ import {
   spawnSidewaysWindParticles,
 } from "./particles.js";
 import { Ball } from "./ball.js";
-import { processCollisions, getCombinedSymbolId } from "./physics.js";
+import {
+  processCollisions,
+  getCombinedSymbolId,
+  applyWindAttraction,
+} from "./physics.js";
 import {
   addUiEvents,
   clearCanvas,
@@ -25,7 +29,12 @@ import { GameState, resetGameState, triggerGameOver } from "./game_state.js";
 import { addPlayerEvents, addPlayerWindEvents } from "./player.js";
 import { addBallSpawnsEvents, resetBallCreationTimer } from "./environment.js";
 import { drawWindCurve, checkWindCombination } from "./wind.js";
-import { drawCorruptionPool, drawL10Slots, drawPoolMaxHeightLine } from "./effects.js";
+import {
+  drawCorruptionPool,
+  drawL10Slots,
+  drawPoolMaxHeightLine,
+  updatePoolFlares,
+} from "./effects.js";
 import { destroyBall, degradeBall } from "./mechanics.js";
 
 let backgroundPattern = null;
@@ -239,9 +248,9 @@ function draw(cfg, deltaTime) {
 
   drawPoolMaxHeightLine(cfg);
 
-  drawCorruptionPool();
-
   updateAndDrawParticles(deltaTime);
+
+  drawCorruptionPool();
 
   if (GameState.isLotusAnimationPlaying) {
     drawLotusAnimation(cfg);
@@ -259,27 +268,24 @@ function draw(cfg, deltaTime) {
     );
 
     if (l10Balls.length === 3) {
-      // Style for the energy lines
-      ctx.strokeStyle = "rgba(255, 223, 0, 0.7)"; // Gold color
-      ctx.lineWidth = 3;
-      ctx.shadowColor = "rgba(255, 255, 255, 1)";
-      ctx.shadowBlur = 15;
-
-      // Animate the line dash to make the lines "shimmer"
-      ctx.setLineDash([15, 10]);
-      ctx.lineDashOffset = -(GameState.totalElapsedTime / 50);
-
-      // Draw lines connecting the three balls to form a triangle
-      ctx.beginPath();
-      ctx.moveTo(l10Balls[0].x, l10Balls[0].y);
-      ctx.lineTo(l10Balls[1].x, l10Balls[1].y);
-      ctx.lineTo(l10Balls[2].x, l10Balls[2].y);
-      ctx.closePath();
-      ctx.stroke();
-
-      // Reset dashes and shadows so they don't affect other drawings
-      ctx.setLineDash([]);
-      ctx.shadowBlur = 0;
+      // // Style for the energy lines
+      // ctx.strokeStyle = "rgba(255, 223, 0, 0.7)"; // Gold color
+      // ctx.lineWidth = 3;
+      // ctx.shadowColor = "rgba(255, 255, 255, 1)";
+      // ctx.shadowBlur = 15;
+      // // Animate the line dash to make the lines "shimmer"
+      // ctx.setLineDash([15, 10]);
+      // ctx.lineDashOffset = -(GameState.totalElapsedTime / 50);
+      // // Draw lines connecting the three balls to form a triangle
+      // ctx.beginPath();
+      // ctx.moveTo(l10Balls[0].x, l10Balls[0].y);
+      // ctx.lineTo(l10Balls[1].x, l10Balls[1].y);
+      // ctx.lineTo(l10Balls[2].x, l10Balls[2].y);
+      // ctx.closePath();
+      // ctx.stroke();
+      // // Reset dashes and shadows so they don't affect other drawings
+      // ctx.setLineDash([]);
+      // ctx.shadowBlur = 0;
     }
   }
 
@@ -408,6 +414,8 @@ function gameLoop(currentTime) {
   updatePoolShine(Config);
   updateCorruptionPool(Config);
 
+  updatePoolFlares(Config, deltaTime);
+
   updateDangerHighlights(Config);
 
   updateTopUI();
@@ -420,6 +428,8 @@ function gameLoop(currentTime) {
   GameState.ballsToAddNewThisFrame = [];
 
   updateBalls();
+
+  // applyWindAttraction(Config);
 
   if (GameState.corruptionLevel > 0) {
     for (const ball of GameState.balls) {

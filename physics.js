@@ -6,6 +6,48 @@ import { spawnParticles, spawnHighestLevelParticles } from "./particles.js";
 import { destroyBall, degradeBall } from "./mechanics.js";
 import { gainPoints, canvasWidth, canvasHeight } from "./ui.js";
 
+export function applyWindAttraction(cfg) {
+  if (
+    !cfg.enableWindAttraction ||
+    !GameState.windCurve ||
+    GameState.windCapturedBalls.length < 2
+  ) {
+    return;
+  }
+
+  // Get the actual ball objects that are captured
+  const capturedBalls = GameState.balls.filter((b) =>
+    GameState.windCapturedBalls.includes(b.id)
+  );
+
+  // Apply the force between every unique pair of captured balls
+  for (let i = 0; i < capturedBalls.length; i++) {
+    for (let j = i + 1; j < capturedBalls.length; j++) {
+      const ballA = capturedBalls[i];
+      const ballB = capturedBalls[j];
+
+      const dx = ballB.x - ballA.x;
+      const dy = ballB.y - ballA.y;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+
+      // Avoid extreme forces at very close distances
+      if (distance < 1) continue;
+
+      // The force is stronger when balls are closer (inverse relationship)
+      const forceMagnitude = cfg.windAttractionStrength / distance;
+
+      // Apply the force to each ball, pulling them towards each other
+      const forceX = (dx / distance) * forceMagnitude;
+      const forceY = (dy / distance) * forceMagnitude;
+
+      ballA.vx += forceX;
+      ballA.vy += forceY;
+      ballB.vx -= forceX;
+      ballB.vy -= forceY;
+    }
+  }
+}
+
 /**
  * Correctly extracts the level number from a symbol ID.
  * @param {string} inputString - The symbol ID (e.g., 'S10_SOLID_BOTH').
@@ -90,9 +132,9 @@ export function getCombinedSymbolId(id1, id2) {
 
     // Check the specific slot for this type.
     if (
-      (type === "_SOLID_BOTH" && GameState.l10Slots[0] !== null) ||
-      (type === "_SOLID_LEFT" && GameState.l10Slots[1] !== null) ||
-      (type === "_LINES_BOTH" && GameState.l10Slots[2] !== null)
+      (type === "_A" && GameState.l10Slots[0] !== null) ||
+      (type === "_B" && GameState.l10Slots[1] !== null) ||
+      (type === "_C" && GameState.l10Slots[2] !== null)
     ) {
       // The slot is full, so the combination is impossible.
       return null;
@@ -150,6 +192,10 @@ function playHighestLevelAnimation(newBall) {
 }
 
 function combineSymbols(ballA, ballB) {
+  const level1 = getLevel(ballA.symbolId);
+  const level2 = getLevel(ballB.symbolId);
+  if (level1 !== level2) return false;
+
   if (
     Config.enableZeroGravityMode &&
     !ballA.hasBeenManipulated &&
@@ -160,6 +206,11 @@ function combineSymbols(ballA, ballB) {
 
   let combinedSymId = getCombinedSymbolId(ballA.symbolId, ballB.symbolId);
   if (!combinedSymId) {
+    if (Config.numberOfSymbolTypes == 4) {
+      destroyBall(ballA);
+      destroyBall(ballB);
+      return true;
+    }
     return false;
   }
 
@@ -169,9 +220,10 @@ function combineSymbols(ballA, ballB) {
     const type = getLineType(newBall.symbolId);
     let socketIndex = -1;
 
-    if (type === "_SOLID_BOTH") socketIndex = 0;
-    else if (type === "_SOLID_LEFT") socketIndex = 1;
-    else if (type === "_LINES_BOTH") socketIndex = 2;
+    if (type === "_A") socketIndex = 0;
+    else if (type === "_B") socketIndex = 1;
+    else if (type === "_C") socketIndex = 2;
+    else if (type === "_D") socketIndex = 3;
 
     if (socketIndex !== -1) {
       GameState.l10Slots[socketIndex] = newBall.id;
@@ -194,10 +246,15 @@ function combineSymbols(ballA, ballB) {
     playHighestLevelAnimation(newBall);
   }
 
-  // const gloryParticleCount =
-  //   Math.pow(2, newBall.level - 1) * Config.gloryParticleBaseCount;
-  const gloryParticleCount =
-    Math.pow(newBall.level, 2) * Config.gloryParticleBaseCount;
+  let gloryParticleCount = Config.gloryParticleBaseCount * 2;
+
+  // Math.pow(newBall.level, 2) * Config.gloryParticleBaseCount;
+  if (!GameState.discoveredSymbols.has(newBall.symbolId)) {
+    gloryParticleCount =
+      Math.pow(newBall.level, 2) * Config.gloryParticleBaseCount;
+    GameState.discoveredSymbols.add(newBall.symbolId);
+  }
+
   spawnParticles(
     gloryParticleCount,
     newBall.x,
@@ -229,6 +286,12 @@ function combineSymbols(ballA, ballB) {
 }
 
 function collideSimpleWithComplexSymbol(ballA, ballB) {
+  const ballA_is_L10 = symbolDefinitions[ballA.symbolId]?.level === 10;
+  const ballB_is_L10 = symbolDefinitions[ballB.symbolId]?.level === 10;
+  if (ballA_is_L10 || ballB_is_L10) {
+    return false;
+  }
+
   if (ballA.level != 1 && ballB.level != 1) {
     return false;
   }
@@ -400,7 +463,7 @@ export function collideWithVoid(ballA, ballB) {
       2000,
       true,
       "corruption_inert",
-      targetBall.radius,
+      targetBall.radius
     );
     targetBall.isMetallic = false;
     return true;
@@ -561,8 +624,10 @@ export function collideWithFinalSymbol(ballA, ballB) {
     const l10Ball = ballA_is_L10 ? ballA : ballB;
     const otherBall = ballA_is_L10 ? ballB : ballA;
 
-    if (otherBall.symbolId === "S1_VOID" || otherBall.level == 1) {
-      // The L10 symbol destroys the Void symbol
+    // The L10 symbol destroys the Void symbol
+    if (otherBall.symbolId === "S1_VOID") {
+      destroyBall(otherBall);
+    } else if (otherBall.level == 1 && !Config.enableBlackSlideOff) {
       destroyBall(otherBall);
     } else {
       // For any other symbol, it acts as an immovable wall

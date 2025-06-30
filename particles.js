@@ -93,15 +93,20 @@ export function spawnParticles(
       life: life * (Math.random() * 0.6 + 0.7),
       totalLife: life,
       type: type,
+      trail: [],
     };
 
     if (
       type === "corruption" ||
       type == "corruption_inert" ||
-      type == "glory"
+      type == "glory" ||
+      type === "flare"
     ) {
       particleData.oscillationFrequency = Math.random() * 0.01 + 0.005;
       particleData.oscillationOffset = Math.random() * Math.PI * 2;
+      if (type === "flare") {
+        particleData.vy = -maxSpeed; // Ensure flare has upward velocity
+      }
     }
 
     GameState.particles.push(particleData);
@@ -168,6 +173,8 @@ export function spawnParticlesAlongCurve(cfg) {
 }
 
 export function updateAndDrawParticles(deltaTime) {
+  // ctx.globalCompositeOperation = "lighter";
+
   for (let i = GameState.particles.length - 1; i >= 0; i--) {
     const p = GameState.particles[i];
 
@@ -178,7 +185,7 @@ export function updateAndDrawParticles(deltaTime) {
       if (p.trail.length > Config.windParticleTrailLength) {
         p.trail.shift();
       }
-    }  else if (p.type === "sidewaysWind") {
+    } else if (p.type === "sidewaysWind") {
       p.trail.push({ x: p.x, y: p.y });
       if (p.trail.length > Config.sidewaysWindParticleTrailLength) {
         p.trail.shift();
@@ -186,14 +193,19 @@ export function updateAndDrawParticles(deltaTime) {
     }
 
     // --- (The existing physics logic for all particle types remains here) ---
-    if (p.type === "wind") {
+    if (p.type === "flare") {
+      p.trail.push({ x: p.x, y: p.y });
+      if (p.trail.length > 120) p.trail.shift(); // Keep trail length manageable
+
+      // 1. Vertical motion: Move up, then slow down and fall
+      p.y += p.vy;
+    } else if (p.type === "wind") {
       // First, check if a following particle should detach from the curve
       if (
         !p.detached &&
-        (!p.curve ||
-          p.curve.points.length <= p.curveIndex + 1)
-          // !GameState.windCurve ||
-          // GameState.windCurve.points.length < 2)
+        (!p.curve || p.curve.points.length <= p.curveIndex + 1)
+        // !GameState.windCurve ||
+        // GameState.windCurve.points.length < 2)
       ) {
         p.detached = true; // It has reached the end, so it detaches.
       }
@@ -327,7 +339,7 @@ export function updateAndDrawParticles(deltaTime) {
       p.vy += Config.gravity * 0.3;
     }
 
-    if (p.y >= getPoolSurfaceY(p.x)) {
+    if (p.y >= getPoolSurfaceY(p.x) && p.type !== "flare") {
       if (p.type === "corruption") {
         // 1. Increase the corruption level
         if (!GameState.isPoolRising) {
@@ -385,7 +397,40 @@ export function updateAndDrawParticles(deltaTime) {
     if (p.life <= 0) {
       GameState.particles.splice(i, 1);
     } else {
-      if (p.type === "sidewaysWind" && p.trail.length > 1) {
+      if (p.type === "flare" && p.trail.length > 1) {
+        const startWidth = Config.voidTrailStartWidth;
+        const endWidth = Config.voidTrailEndWidth;
+        const opacity = Config.voidTrailOpacity;
+        const trailColor = Config.voidTrailColor;
+
+        for (let i = 0; i < p.trail.length; i++) {
+          const trailPoint = p.trail[i];
+          const progress = i / (p.trail.length - 1);
+
+          // Use the selected properties to draw the trail
+          const currentRadius =
+            startWidth +
+            (endWidth - startWidth) *
+              (1 - progress) *
+              ((2 * p.life) / Config.flareLifetime);
+
+          let drawX = trailPoint.x;
+
+          const timeComponent =
+            GameState.totalElapsedTime * (Config.flareWobbleSpeed / 1000);
+          const wobble =
+            Math.sin(progress * Config.flareWobbleFrequency + timeComponent) *
+            Config.flareWobbleAmplitude;
+          drawX += wobble * (1 - progress);
+
+          ctx.fillStyle = trailColor;
+          ctx.globalAlpha = opacity;
+          ctx.beginPath();
+          ctx.arc(drawX, trailPoint.y, currentRadius, 0, 2 * Math.PI);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1.0;
+      } else if (p.type === "sidewaysWind" && p.trail.length > 1) {
         ctx.beginPath();
         ctx.moveTo(p.trail[0].x, p.trail[0].y);
 
@@ -478,6 +523,8 @@ export function updateAndDrawParticles(deltaTime) {
       }
     }
   }
+
+  // ctx.globalCompositeOperation = "source-over";
 }
 
 export function spawnHighestLevelParticles(centerX, centerY) {

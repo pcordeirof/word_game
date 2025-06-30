@@ -91,6 +91,82 @@ function handleDragStart(x, y) {
   }
 }
 
+function _snapAngle(points, newPoint) {
+  const lookback = Math.floor(Config.windAngleLookback);
+  if (Config.enableAngleSnapping && points.length > lookback) {
+    // The first point of our vector is now several points back in the array
+    const p1 = points[points.length - lookback];
+    const p2 = points[points.length - 1]; // The last point
+    const p3 = newPoint; // The new potential point
+
+    // The rest of the angle calculation remains the same
+    const v1x = p2.x - p1.x;
+    const v1y = p2.y - p1.y;
+    const v2x = p3.x - p2.x;
+    const v2y = p3.y - p2.y;
+
+    const dotProduct = v1x * v2x + v1y * v2y;
+    const mag1 = Math.sqrt(v1x * v1x + v1y * v1y);
+    const mag2 = Math.sqrt(v2x * v2x + v2y * v2y);
+
+    if (mag1 > 0 && mag2 > 0) {
+      const angle = Math.acos(dotProduct / (mag1 * mag2)) * (180 / Math.PI);
+
+      if (angle > Config.maxWindCurveAngle) {
+        spawnParticles(
+          Config.angleSnapParticleCount,
+          p2.x, // Spawn at the corner
+          p2.y,
+          Config.angleSnapParticleColor,
+          Config.angleSnapParticleSpeed,
+          1,
+          2,
+          500, // minSize, maxSize, lifetime
+          true,
+          "corruption_inert"
+        );
+        handleDragEnd(); // Finalize the old curve
+        handleDragStart(newPoint.x, newPoint.y); // Immediately start a new one
+        return true; // Stop processing this move
+      }
+    }
+  }
+  return false;
+}
+
+function _smoothCurve(points) {
+  if (points.length < 3) return; // Need at least 3 points to smooth
+
+  // 2. Iterate backwards over the existing points (excluding the two newest ones).
+  // This loop pulls each point slightly towards the average of its neighbors.
+  for (let i = points.length - 3; i > 0; i--) {
+    const p0 = points[i - 1]; // Previous point
+    const p1 = points[i]; // The point we are smoothing
+    const p2 = points[i + 1]; // Next point
+
+    // Find the average position between the neighbors
+    const avgX = (p0.x + p2.x) / 2;
+    const avgY = (p0.y + p2.y) / 2;
+
+    // Move the current point a fraction of the way towards that average.
+    p1.x += (avgX - p1.x) * Config.windSmoothingFactor;
+    p1.y += (avgY - p1.y) * Config.windSmoothingFactor;
+  }
+}
+
+function _calculateCurveLength() {
+  const points = GameState.windCurve.points;
+  // Calculate the total length of the curve by summing its segments
+  let totalLength = 0;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    totalLength += Math.sqrt((p2.x - p1.x) ** 2 + (p2.y - p1.y) ** 2);
+  }
+
+  GameState.windCurve.totalLength = totalLength;
+}
+
 /**
  * Continues the wind curve drawing process at a new coordinate.
  * @param {number} x The new x-coordinate.
@@ -105,69 +181,18 @@ function handleDragMove(x, y) {
 
   if (distance > Config.minPointDistance) {
     const newPoint = { x, y };
-    const lookback = Math.floor(Config.windAngleLookback);
     // Ensure we have enough points to perform the lookback check
-    if (Config.enableAngleSnapping && points.length > lookback) {
-      // The first point of our vector is now several points back in the array
-      const p1 = points[points.length - lookback];
-      const p2 = points[points.length - 1]; // The last point
-      const p3 = newPoint; // The new potential point
 
-      // The rest of the angle calculation remains the same
-      const v1x = p2.x - p1.x;
-      const v1y = p2.y - p1.y;
-      const v2x = p3.x - p2.x;
-      const v2y = p3.y - p2.y;
-
-      const dotProduct = v1x * v2x + v1y * v2y;
-      const mag1 = Math.sqrt(v1x * v1x + v1y * v1y);
-      const mag2 = Math.sqrt(v2x * v2x + v2y * v2y);
-
-      if (mag1 > 0 && mag2 > 0) {
-        const angle = Math.acos(dotProduct / (mag1 * mag2)) * (180 / Math.PI);
-
-        if (angle > Config.maxWindCurveAngle) {
-          spawnParticles(
-            Config.angleSnapParticleCount,
-            p2.x, // Spawn at the corner
-            p2.y,
-            Config.angleSnapParticleColor,
-            Config.angleSnapParticleSpeed,
-            1,
-            2,
-            500, // minSize, maxSize, lifetime
-            true,
-            "corruption_inert",
-          );
-          handleDragEnd(); // Finalize the old curve
-          handleDragStart(x, y); // Immediately start a new one
-          return; // Stop processing this move
-        }
-      }
+    if (_snapAngle(points, newPoint)) {
+      return;
     }
 
     // 1. Add the new, raw point to the end of the curve. This ensures no lag.
     GameState.windCurve.points.push(newPoint);
 
-    // --- NEW: Path Smoothing Logic ---
-    if (points.length < 3) return; // Need at least 3 points to smooth
+    _smoothCurve(points);
 
-    // 2. Iterate backwards over the existing points (excluding the two newest ones).
-    // This loop pulls each point slightly towards the average of its neighbors.
-    for (let i = points.length - 3; i > 0; i--) {
-      const p0 = points[i - 1]; // Previous point
-      const p1 = points[i]; // The point we are smoothing
-      const p2 = points[i + 1]; // Next point
-
-      // Find the average position between the neighbors
-      const avgX = (p0.x + p2.x) / 2;
-      const avgY = (p0.y + p2.y) / 2;
-
-      // Move the current point a fraction of the way towards that average.
-      p1.x += (avgX - p1.x) * Config.windSmoothingFactor;
-      p1.y += (avgY - p1.y) * Config.windSmoothingFactor;
-    }
-    // --- END OF NEW LOGIC ---
+    _calculateCurveLength();
   }
 }
 
@@ -176,19 +201,10 @@ function handleDragMove(x, y) {
  */
 function handleDragEnd() {
   if (GameState.windCurve) {
-    let totalLength = 0;
-    const points = GameState.windCurve.points;
-
-    // Calculate the total length of the curve by summing its segments
-    for (let i = 0; i < points.length - 1; i++) {
-      const p1 = points[i];
-      const p2 = points[i + 1];
-      totalLength += Math.sqrt((p2.x - p1.x) ** 2 + (p2.y - p1.y) ** 2);
-    }
-
-    GameState.windCurve.totalLength = totalLength;
+    _calculateCurveLength();
 
     // Calculate the final lifetime based on the length
+    const totalLength = GameState.windCurve.totalLength;
     const dynamicLifetime = totalLength * Config.windLifetimePerPixel;
     GameState.windCurve.lifetime = Config.windBaseLifetime + dynamicLifetime;
   }

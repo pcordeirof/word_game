@@ -29,7 +29,7 @@ export function drawWindCurve(cfg) {
   if (cfg.drawWindCurve) {
     const points = GameState.windCurve.points;
     // Also use the dynamic lifetime for the opacity calculation
-    const opacity = 0.3 * (1.0 - age / currentLifetime);
+    const opacity = 1.0 - age / currentLifetime;
     const fillColor = (
       cfg.invertColors ? cfg.windFillColor.inverted : cfg.windFillColor.normal
     ).replace(/[^,]+(?=\))/, opacity.toFixed(2));
