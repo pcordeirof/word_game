@@ -77,7 +77,7 @@ function createBall() {
       // Fallback to the deterministic Level 1 spawning if multi-level is off
       randomSymbolId = L1_NORMAL_SYMBOLS[GameState.nextSymbolIndex];
       GameState.nextSymbolIndex =
-        (GameState.nextSymbolIndex + 1) % L1_NORMAL_SYMBOLS.length;
+        (GameState.nextSymbolIndex + 1) % Config.numberOfSymbolTypes;
     }
   }
 
