@@ -129,7 +129,6 @@ const configurableParams = [
   ["windShadowBlur", 5],
   ["windBaseStrength", 0.05],
   ["windStrengthPer100px", 0.01],
-  ["couplingSpeedFactor", 0.01],
   ["windArrivalDistance", 10],
   ["couplingCurvatureFactor", 10],
   ["voidTrailStartWidth", 1],
